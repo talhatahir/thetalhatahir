@@ -1,0 +1,97 @@
+---
+title: 'agentradar: A Terminal Dashboard for Your Claude Code Sessions'
+date: '2026-12-14'
+lastmod: '2026-12-14'
+tags: ['claude-code', 'rust', 'ai-tools', 'developer-experience', 'open-source']
+layout: 'PostLayout'
+summary: 'I run several Claude Code sessions at once and kept losing track of them. So I built agentradar, a small Rust dashboard that uses only documented Claude Code interfaces and costs zero tokens.'
+images: ['https://raw.githubusercontent.com/talhatahir/agentradar/main/docs/themes/default.png']
+---
+
+![agentradar dashboard](https://raw.githubusercontent.com/talhatahir/agentradar/main/docs/themes/default.png)
+
+_The screenshot uses invented demo data (`agentradar --demo`)._
+
+If you run more than two Claude Code sessions at once, you've had this moment. Five tabs, three worktrees, and no idea which session is stuck on a permission prompt, which one finished ten minutes ago, and which one is about to hit its context limit.
+
+I got tired of cycling through tabs to find out. So I built [agentradar](https://github.com/talhatahir/agentradar): a btop-style terminal dashboard for the Claude Code sessions on your Mac.
+
+## What you see
+
+One screen, every session:
+
+- **Status:** `busy`, `waiting` (and for what, like a permission prompt), `done` (with what it did, until you look at it) or `idle`.
+- **Where it lives:** name, folder, git worktree and branch.
+- **How it's doing:** model, context use as a bar and a percentage, tokens, memory and CPU (including every process the session started), and listening ports.
+
+Account-wide, you get your 5-hour and weekly usage limits with a **pace arrow**. `⇡8%` means you're 8 points ahead of the clock and might run out before the reset. `⇣31%` means you have room to spare. When you're ahead, it estimates when you'll hit the wall: "full in 3d 13h".
+
+Press `Enter` (or click) and you jump to that session's terminal tab in Ghostty, iTerm2, Terminal or WezTerm. A bell tells you when a session becomes `done` or `waiting`. `x` stops a session. `X` kills ports left open by sessions that already ended. Both ask first.
+
+## The design choice that matters: documented interfaces only
+
+Most tools in this space get their data by parsing Claude Code's internal files, or by making you launch your agents inside them. The first breaks every time Claude Code changes its internals. The second changes how you work.
+
+agentradar reads only what Claude Code officially exposes:
+
+- `claude agents --json` for the session list
+- `claude auth status --json` for the plan
+- the status line data Claude Code already sends on every update
+
+Everything else comes from the process list, git files and `lsof`. It never reads your conversation transcripts. It never calls the model, so it costs zero tokens. It never sends anything anywhere.
+
+The trade-off is real: some data is simply unavailable. I removed a pull-request status column because I couldn't get data I trusted. I'd rather show less and be right.
+
+It's also read-only by default. It watches. It only acts when you ask, and it always confirms first.
+
+## Setup is almost nothing
+
+Out of the box you get status, names, folders, branches, memory, CPU and ports. One optional command turns on context, tokens, model and usage limits:
+
+```sh
+agentradar setup
+```
+
+It changes exactly one value in Claude Code's settings. It shows you the change, asks first, keeps a backup, and `agentradar uninstall` undoes it. If you already have a custom status line, agentradar wraps it so yours keeps looking the same.
+
+The cost: about 2% of one CPU core at the default 10-second refresh, nearly all of it from starting the Claude Code CLI to read the session list.
+
+If something looks wrong, `agentradar doctor` checks every data source and tells you what's broken.
+
+## Built with the thing it watches
+
+I built agentradar heavily with Claude Code itself. Work was planned in phases, every change went through a pull request, and the test suite is around 385 tests. Claude Code writes plenty of code, but tests and PR review are what kept it honest.
+
+The best features came from daily use, not planning: jumping to a session's tab, spotting leftover ports, pace arrows on usage limits, picking up Claude Desktop sessions, and showing Claude Code's own session titles instead of random default names.
+
+v0.1.1 fixed a bug I only found by living with it. The 5-hour usage bar could vanish because idle sessions re-save stale or partial usage data. The fix picks each usage window on its own, from its most current figure.
+
+## How it compares to herdr
+
+[herdr](https://herdr.dev) is the obvious question. Based on its site and docs, herdr is where you _run_ agents: a terminal multiplexer for agents, with desktop and phone apps, support for around 20 agents, and macOS, Linux and Windows builds.
+
+agentradar _watches_ the Claude Code sessions you already have, in any terminal or in Claude Desktop, without changing how you work. It adds per-session context and tokens, usage limits with pace, memory, CPU and leftover ports.
+
+Pick herdr if you want one place to run many different agents. Pick agentradar if you use Claude Code and want visibility without changing your workflow. They can coexist.
+
+## Scope, honestly
+
+For now it's **macOS only** and **Claude Code only**. No Windows or Linux. Other agents may come later.
+
+## Try it
+
+You need macOS, a recent Claude Code, [Rust](https://rustup.rs) and Apple's command line tools (`xcode-select --install`).
+
+```sh
+git clone https://github.com/talhatahir/agentradar.git
+cd agentradar
+cargo install --path .
+agentradar setup   # optional: context, tokens, model and usage limits
+agentradar
+```
+
+Want to see it first without exposing real sessions? Run `agentradar --demo`.
+
+It's MIT OR Apache-2.0 licensed. If it saves you a few tab-cycling trips, [star the repo](https://github.com/talhatahir/agentradar). Issues and ideas are welcome.
+
+_Claude and Claude Code are trademarks of Anthropic. agentradar is an independent project that works with them._
