@@ -77,6 +77,7 @@ module.exports = () => {
         'gitchart-nine.vercel.app',
         'covers.openlibrary.org',
         'www.tabshame.com',
+        'raw.githubusercontent.com',
       ],
     },
     async headers() {
